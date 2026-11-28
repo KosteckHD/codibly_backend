@@ -21,7 +21,7 @@ The development API listens on `127.0.0.1:3107` and allows browser writes from `
 | Request | Result |
 | --- | --- |
 | `GET /api/health` | HTTP process status |
-| `GET /api/energy-mix` | Three UK days with the average per fuel, clean percentage and interval coverage |
+| `GET /api/energy-mix` | Three UK days with fuel averages, clean share, interval coverage and a half-hourly clean share series |
 | `GET /api/charging-window?durationHours=3` | Best contiguous interval of 1–6 hours, or a null window, with forecast coverage |
 | `GET /api/chargers` | Charger IDs, names and locations |
 | `GET /api/chargers/:id/occupancy?from=…&to=…` | Public busy intervals intersecting an increasing range of up to 32 days |
@@ -31,6 +31,8 @@ The development API listens on `127.0.0.1:3107` and allows browser writes from `
 | `DELETE /api/reservations/:id` | Cancels a booking owned by the session |
 
 Writes require `Origin` to match `WEB_ORIGIN` and the header `X-Booking-Request: 1`. A booking conflict returns `409 CHARGER_OCCUPIED`. The public occupancy response contains dates only. Errors use an `error` object with `code` and `message`.
+
+Each day's `cleanTimeline` contains `startsAt` in UTC and `shares` in chronological order. Each entry covers 30 elapsed minutes. `null` marks missing data and `0` marks a measured zero. London clock changes produce 46 or 50 entries.
 
 ## Key decisions
 

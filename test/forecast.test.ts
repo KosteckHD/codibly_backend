@@ -14,21 +14,30 @@ function slot(cleanShare: number): GenerationSlot {
 test('London day boundaries account for both daylight saving transitions', () => {
   const spring = forecastHorizon(Temporal.Instant.from('2026-03-29T12:00Z'));
   const autumn = forecastHorizon(Temporal.Instant.from('2026-10-25T12:00Z'));
-  assert.equal(summarizeDay(new Map(), spring.days[0]!).expectedSlots, 46);
-  assert.equal(summarizeDay(new Map(), autumn.days[0]!).expectedSlots, 50);
+  assert.equal(summarizeDay(new Map(), spring.days[0]!).cleanTimeline.shares.length, 46);
+  const autumnDay = autumn.days[0]!;
+  const repeated = summarizeDay(new Map([
+    [Date.parse('2026-10-25T00:00Z'), slot(40)], [Date.parse('2026-10-25T01:00Z'), slot(65)],
+  ]), autumnDay);
+  assert.equal(repeated.cleanTimeline.startsAt, '2026-10-24T23:00:00Z');
+  assert.equal(repeated.cleanTimeline.shares.length, 50);
+  assert.deepEqual(repeated.cleanTimeline.shares.slice(0, 5), [null, null, 40, null, 65]);
   assert.equal(spring.chargingStart, Date.parse('2026-03-29T23:00Z'));
   assert.equal(autumn.chargingStart, Date.parse('2026-10-26T00:00Z'));
   assert.equal(forecastHorizon(Temporal.Instant.from('2026-07-04T23:30Z')).days[0]!.date, '2026-07-05');
 });
 
 test('daily mix averages available slots, exposing the difference between zero and missing data', () => {
-  const day = { date: '2026-01-01', start: 0, end: 48 * SLOT_MS };
-  assert.deepEqual(summarizeDay(new Map([[0, slot(0)], [2 * SLOT_MS, slot(60)]]), day), {
-    date: '2026-01-01', expectedSlots: 48, availableSlots: 2, cleanShare: 30,
+  const start = Date.parse('2026-01-01T00:00:00Z');
+  const day = { date: '2026-01-01', start, end: start + 3 * SLOT_MS };
+  assert.deepEqual(summarizeDay(new Map([[start, slot(0)], [start + 2 * SLOT_MS, slot(60)]]), day), {
+    date: '2026-01-01', expectedSlots: 3, availableSlots: 2, cleanShare: 30,
+    cleanTimeline: { startsAt: '2026-01-01T00:00:00Z', shares: [0, null, 60] },
     mix: [{ fuel: 'gas', share: 70 }, { fuel: 'wind', share: 30 }],
   });
   assert.deepEqual(summarizeDay(new Map(), day), {
-    date: '2026-01-01', expectedSlots: 48, availableSlots: 0, cleanShare: null, mix: [],
+    date: '2026-01-01', expectedSlots: 3, availableSlots: 0, cleanShare: null, mix: [],
+    cleanTimeline: { startsAt: '2026-01-01T00:00:00Z', shares: [null, null, null] },
   });
 });
 

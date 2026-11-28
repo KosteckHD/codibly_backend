@@ -15,11 +15,13 @@ function roundPercentage(value: number) {
 
 export function summarizeDay(slots: Slots, day: { date: string; start: number; end: number }) {
   const totals = new Map<string, number>();
+  const shares: (number | null)[] = [];
   let cleanTotal = 0;
   let availableSlots = 0;
 
   for (let start = day.start; start < day.end; start += SLOT_MS) {
     const slot = slots.get(start);
+    shares.push(slot ? roundPercentage(slot.cleanShare) : null);
     if (!slot) continue;
 
     availableSlots += 1;
@@ -31,9 +33,10 @@ export function summarizeDay(slots: Slots, day: { date: string; start: number; e
 
   return {
     date: day.date,
-    expectedSlots: (day.end - day.start) / SLOT_MS,
+    expectedSlots: shares.length,
     availableSlots,
     cleanShare: availableSlots > 0 ? roundPercentage(cleanTotal / availableSlots) : null,
+    cleanTimeline: { startsAt: isoInstant(day.start), shares },
     mix: [...totals].sort(([a], [b]) => a.localeCompare(b, 'en')).map(([fuel, total]) => ({
       fuel,
       share: roundPercentage(total / availableSlots),
