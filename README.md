@@ -14,7 +14,7 @@ npm run db:migrate
 npm run dev
 ```
 
-The API listens on port 3000 and allows browser writes from `http://localhost:5173` by default. The migration seeds three example chargers. Use `npm run build` and `npm start` to run the compiled API.
+The development API listens on `127.0.0.1:3107` and allows browser writes from `http://localhost:5173` by default. The migration seeds three example chargers. Use `npm run build` and `npm start` to run the compiled API.
 
 ## Endpoints
 
