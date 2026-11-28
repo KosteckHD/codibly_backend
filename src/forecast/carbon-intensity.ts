@@ -4,6 +4,9 @@ import { SLOT_MS } from '../time.js';
 import { cleanFuels } from './forecast.js';
 import type { GenerationSlot } from './forecast.js';
 
+// The provider rounds each fuel share to one decimal place.
+const MIX_ROUNDING_TOLERANCE = 0.5;
+
 const feed = z.object({ data: z.array(z.unknown()) });
 const utcDateTime = z.union([z.iso.datetime({ precision: -1 }), z.iso.datetime()]);
 const interval = z.object({
@@ -47,9 +50,13 @@ export async function fetchGenerationMix(start: number, end: number, fetcher = f
     const cleanShares = [...cleanFuels].map((fuel) => shares.get(fuel));
     if (shares.size !== generationmix.length || cleanShares.some((share) => share === undefined)) continue;
 
+    const mixTotal = generationmix.reduce((total, { perc }) => total + perc, 0);
+    if (Math.abs(mixTotal - 100) > MIX_ROUNDING_TOLERANCE) continue;
+
+    const cleanTotal = cleanShares.reduce<number>((total, share) => total + (share ?? 0), 0);
     slots.set(time, {
       fuelShares: shares,
-      cleanShare: cleanShares.reduce<number>((total, share) => total + (share ?? 0), 0),
+      cleanShare: Math.min(100, cleanTotal),
     });
   }
 

@@ -5,7 +5,7 @@ import { fetchGenerationMix } from '../src/forecast/carbon-intensity.js';
 import { createForecastService } from '../src/forecast/forecast-service.js';
 import { findChargingWindow, summarizeDay } from '../src/forecast/forecast.js';
 import type { GenerationSlot } from '../src/forecast/forecast.js';
-import { forecastHorizon, SLOT_MS } from '../src/time.js';
+import { forecastHorizon, isoInstant, SLOT_MS } from '../src/time.js';
 
 function slot(cleanShare: number): GenerationSlot {
   return { cleanShare, fuelShares: new Map([['wind', cleanShare], ['gas', 100 - cleanShare]]) };
@@ -82,6 +82,25 @@ test('Carbon Intensity response is filtered to valid intervals and clean share s
   const slots = await fetchGenerationMix(from, from + 6 * SLOT_MS, fetcher);
   assert.deepEqual([...slots.keys()], [from]);
   assert.equal(slots.get(from)?.cleanShare, 35);
+});
+
+test('rounded mixes stay usable and inconsistent totals become missing intervals', async () => {
+  const start = Date.parse('2026-01-01T00:00Z');
+  const totals = [99.8, 100.2, 150, 88];
+  const end = start + totals.length * SLOT_MS;
+  const fetcher: typeof fetch = async () => Response.json({
+    data: totals.map((total, index) => ({
+      from: isoInstant(start + index * SLOT_MS),
+      to: isoInstant(start + (index + 1) * SLOT_MS),
+      generationmix: ['biomass', 'nuclear', 'hydro', 'wind', 'solar']
+        .map((fuel) => ({ fuel, perc: fuel === 'solar' ? total - 80 : 20 })),
+    })),
+  });
+
+  const slots = await fetchGenerationMix(start, end, fetcher);
+  const day = summarizeDay(slots, { date: '2026-01-01', start, end });
+  assert.equal(day.availableSlots, 2);
+  assert.deepEqual(day.cleanTimeline.shares, [99.8, 100, null, null]);
 });
 
 test('forecast cache shares requests and expires stale data after an upstream failure', async () => {
